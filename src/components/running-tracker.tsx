@@ -104,8 +104,8 @@ export default function RunningTracker() {
       intervalRef.current = setInterval(() => {
         setElapsedTime((prevTime) => prevTime + 1);
         if(!isPaused && !isAutoPaused) {
-            // Simuler le gain de distance (vitesse moyenne entre ~2-6 m/s)
-            setDistance((prevDist) => prevDist + (Math.random() * 4 + 2));
+            // Simuler le gain de distance (vitesse moyenne entre ~2.5-4.5 m/s)
+            setDistance((prevDist) => prevDist + (Math.random() * 2 + 2.5));
             resetInactivityTimer();
         }
       }, 1000);
