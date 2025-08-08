@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Play, Square, Timer, Route, Gauge, Award, Share2, Rocket } from "lucide-react";
+import { Play, Square, Timer, Route, Gauge, Award, Share2, Rocket, Pause, Move } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -36,10 +36,12 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function RunningTracker() {
   const [isRunning, setIsRunning] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [distance, setDistance] = useState(0);
   const [averageSpeed, setAverageSpeed] = useState(0);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [pastRuns, setPastRuns] = useState<RunSession[]>([]);
   const [encouragement, setEncouragement] = useState<PerformanceEncouragementOutput | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -68,24 +70,46 @@ export default function RunningTracker() {
     }
   }, []);
 
+  const resetInactivityTimer = useCallback(() => {
+    if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+    }
+    if (isRunning) {
+        setIsPaused(false);
+        inactivityTimerRef.current = setTimeout(() => {
+            setIsPaused(true);
+        }, 5000); // 5 secondes d'inactivité
+    }
+  }, [isRunning]);
+
   useEffect(() => {
     if (isRunning) {
+      resetInactivityTimer();
       intervalRef.current = setInterval(() => {
         setElapsedTime((prevTime) => prevTime + 1);
-        // Simuler le gain de distance (vitesse moyenne entre ~2-6 m/s)
-        setDistance((prevDist) => prevDist + (Math.random() * 4 + 2));
+        if(!isPaused) {
+            // Simuler le gain de distance (vitesse moyenne entre ~2-6 m/s)
+            setDistance((prevDist) => prevDist + (Math.random() * 4 + 2));
+            resetInactivityTimer();
+        }
       }, 1000);
     } else {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
+      }
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
       }
     }
     return () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+      }
     };
-  }, [isRunning]);
+  }, [isRunning, isPaused, resetInactivityTimer]);
 
   useEffect(() => {
     if (elapsedTime > 0) {
@@ -99,6 +123,7 @@ export default function RunningTracker() {
     if (isRunning) {
       // Arrêt de la course
       setIsRunning(false);
+      setIsPaused(false);
       if (elapsedTime > 0 && distance > 0) {
         setIsLoadingAi(true);
         const currentRun: RunSession = {
@@ -147,12 +172,18 @@ export default function RunningTracker() {
   return (
     <div className="w-full max-w-md mx-auto flex flex-col gap-8">
       <Card className="overflow-hidden shadow-lg transition-all duration-300">
-        <CardHeader className="text-center bg-card">
+        <CardHeader className="text-center bg-card relative">
           <CardTitle className="text-3xl font-bold text-primary">CourseRapide</CardTitle>
           <CardDescription>Votre compagnon de course personnel</CardDescription>
+          {isRunning && (
+            <div className={`absolute top-4 right-4 flex items-center gap-2 text-xs px-2 py-1 rounded-full ${isPaused ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'}`}>
+              {isPaused ? <Pause className="w-3 h-3"/> : <Move className="w-3 h-3"/>}
+              {isPaused ? 'En pause' : 'En mouvement'}
+            </div>
+          )}
         </CardHeader>
         <CardContent className="pt-6 flex flex-col items-center gap-6">
-          <div className={`flex items-center justify-center text-7xl font-bold tabular-nums transition-colors duration-300 ${isRunning ? 'text-accent animate-pulse' : 'text-foreground'}`}>
+          <div className={`flex items-center justify-center text-7xl font-bold tabular-nums transition-colors duration-300 ${isRunning && !isPaused ? 'text-accent animate-pulse' : 'text-foreground'}`}>
             <Timer className="w-12 h-12 mr-4" />
             {formatTime(elapsedTime)}
           </div>
