@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Play, Square, Timer, Route, Gauge, Award, Share2, Rocket, Pause as PauseIcon, Move } from "lucide-react";
+import { Play, Square, Timer, Route, Gauge, Award, Share2, Rocket, Pause as PauseIcon, Move, ShieldAlert, BrainCircuit } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -29,9 +29,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { 
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import type { RunSession } from "@/lib/types";
 import type { PerformanceEncouragementOutput } from "@/ai/flows/performance-encouragement";
-import { getEncouragementAction } from "@/app/actions";
+import type { DangerAdvisorOutput } from "@/ai/flows/danger-advisor";
+import { getEncouragementAction, getDangerAdviceAction } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
 
 export default function RunningTracker() {
@@ -45,8 +56,12 @@ export default function RunningTracker() {
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [pastRuns, setPastRuns] = useState<RunSession[]>([]);
   const [encouragement, setEncouragement] = useState<PerformanceEncouragementOutput | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isEncouragementDialogOpen, setIsEncouragementDialogOpen] = useState(false);
   const [isLoadingAi, setIsLoadingAi] = useState(false);
+  const [isDangerReportOpen, setIsDangerReportOpen] = useState(false);
+  const [dangerDescription, setDangerDescription] = useState("");
+  const [dangerAdvice, setDangerAdvice] = useState<DangerAdvisorOutput | null>(null);
+  const [isAdviceDialogOpen, setIsAdviceDialogOpen] = useState(false);
   const { toast } = useToast();
 
   const formatTime = (totalSeconds: number) => {
@@ -153,7 +168,7 @@ export default function RunningTracker() {
       
       setIsLoadingAi(false);
       setEncouragement(result);
-      setIsDialogOpen(true);
+      setIsEncouragementDialogOpen(true);
 
       const updatedRuns = [currentRun, ...pastRuns];
       setPastRuns(updatedRuns);
@@ -172,6 +187,23 @@ export default function RunningTracker() {
     setElapsedTime(0);
     setDistance(0);
   }, [elapsedTime, distance, averageSpeed, pastRuns, toast]);
+  
+  const handleDangerReport = async () => {
+    if(!dangerDescription) return;
+    setIsLoadingAi(true);
+    setIsDangerReportOpen(false);
+
+    const result = await getDangerAdviceAction({ dangerDescription });
+    setDangerAdvice(result);
+    setIsLoadingAi(false);
+    setIsAdviceDialogOpen(true);
+    toast({
+        title: "Conseil de sécurité reçu",
+        description: result.advice,
+    });
+    setDangerDescription("");
+  }
+
 
   const handleShare = () => {
     toast({
@@ -216,7 +248,7 @@ export default function RunningTracker() {
             </div>
           </div>
         </CardContent>
-        <CardFooter className="p-6 flex gap-4">
+        <CardFooter className="p-6 flex flex-col gap-4">
           {!isRunning ? (
             <Button
               onClick={handleStart}
@@ -227,21 +259,27 @@ export default function RunningTracker() {
             </Button>
           ) : (
             <>
-              <Button
-                onClick={handlePauseResume}
-                variant="outline"
-                className="w-full h-16 rounded-full text-xl font-bold shadow-lg transition-all duration-300"
-              >
-                <PauseIcon className="mr-2" />
-                {isPaused ? 'Reprendre' : 'Pause'}
-              </Button>
-              <Button
-                onClick={handleStop}
-                className="w-full h-16 rounded-full text-xl font-bold shadow-lg transition-all duration-300 bg-accent hover:bg-accent/90"
-              >
-                <Square className="mr-2" />
-                Arrêter
-              </Button>
+              <div className="flex gap-4 w-full">
+                <Button
+                    onClick={handlePauseResume}
+                    variant="outline"
+                    className="w-full h-16 rounded-full text-xl font-bold shadow-lg transition-all duration-300"
+                >
+                    <PauseIcon className="mr-2" />
+                    {isPaused ? 'Reprendre' : 'Pause'}
+                </Button>
+                <Button
+                    onClick={handleStop}
+                    className="w-full h-16 rounded-full text-xl font-bold shadow-lg transition-all duration-300 bg-destructive hover:bg-destructive/90"
+                >
+                    <Square className="mr-2" />
+                    Arrêter
+                </Button>
+              </div>
+               <Button onClick={() => setIsDangerReportOpen(true)} variant="secondary" className="w-full">
+                <ShieldAlert className="mr-2 h-4 w-4"/>
+                Signaler un danger
+               </Button>
             </>
           )}
         </CardFooter>
@@ -275,7 +313,7 @@ export default function RunningTracker() {
         </Card>
       )}
 
-      <AlertDialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <AlertDialog open={isEncouragementDialogOpen} onOpenChange={setIsEncouragementDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
@@ -302,6 +340,48 @@ export default function RunningTracker() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={isDangerReportOpen} onOpenChange={setIsDangerReportOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle className="flex items-center gap-2"><ShieldAlert/>Signaler un danger</DialogTitle>
+                <DialogDescription>
+                Décrivez le danger que vous avez rencontré. L'IA vous donnera des conseils pour l'éviter à l'avenir.
+                </DialogDescription>
+            </DialogHeader>
+            <Textarea 
+                placeholder="Ex: Un chien non tenu en laisse, une chaussée glissante..."
+                value={dangerDescription}
+                onChange={(e) => setDangerDescription(e.target.value)}
+            />
+            <DialogFooter>
+                <DialogClose asChild>
+                    <Button variant="ghost">Annuler</Button>
+                </DialogClose>
+                <Button onClick={handleDangerReport} disabled={isLoadingAi || !dangerDescription}>
+                    {isLoadingAi ? "Analyse..." : "Obtenir des conseils"}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={isAdviceDialogOpen} onOpenChange={setIsAdviceDialogOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center gap-2">
+                    <BrainCircuit className="text-primary" />
+                    Conseil de sécurité de l'IA
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                    {dangerAdvice?.advice}
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogAction>Compris</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 }
