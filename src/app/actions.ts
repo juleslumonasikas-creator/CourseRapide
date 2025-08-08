@@ -10,15 +10,15 @@ export async function getEncouragementAction(input: PerformanceEncouragementInpu
   try {
     const result = await getPerformanceEncouragement(input);
     if (!result) {
-      throw new Error("AI response was empty.");
+      throw new Error("La réponse de l'IA était vide.");
     }
     return result;
   } catch (error) {
-    console.error('Error getting encouragement:', error);
-    // Provide a graceful fallback
+    console.error('Erreur lors de l\'obtention des encouragements:', error);
+    // Fournir une alternative gracieuse
     return {
-      encouragement: "Great effort on your run! Every step is a victory.",
-      suggestion: "Make sure to cool down and hydrate.",
+      encouragement: "Bel effort sur votre course ! Chaque pas est une victoire.",
+      suggestion: "Assurez-vous de bien vous refroidir et de vous hydrater.",
     };
   }
 }

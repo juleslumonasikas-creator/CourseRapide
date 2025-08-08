@@ -54,7 +54,7 @@ export default function RunningTracker() {
 
   const formatShortDate = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' });
   };
   
   useEffect(() => {
@@ -64,7 +64,7 @@ export default function RunningTracker() {
         setPastRuns(JSON.parse(savedRuns));
       }
     } catch (error) {
-      console.error("Failed to load past runs from localStorage", error);
+      console.error("Échec du chargement des courses passées depuis localStorage", error);
     }
   }, []);
 
@@ -72,7 +72,7 @@ export default function RunningTracker() {
     if (isRunning) {
       intervalRef.current = setInterval(() => {
         setElapsedTime((prevTime) => prevTime + 1);
-        // Simulate distance gain (avg speed between ~2-6 m/s)
+        // Simuler le gain de distance (vitesse moyenne entre ~2-6 m/s)
         setDistance((prevDist) => prevDist + (Math.random() * 4 + 2));
       }, 1000);
     } else {
@@ -97,7 +97,7 @@ export default function RunningTracker() {
 
   const handleStartStop = useCallback(async () => {
     if (isRunning) {
-      // Stopping the run
+      // Arrêt de la course
       setIsRunning(false);
       if (elapsedTime > 0 && distance > 0) {
         setIsLoadingAi(true);
@@ -120,27 +120,27 @@ export default function RunningTracker() {
         try {
           localStorage.setItem("pastRuns", JSON.stringify(updatedRuns));
         } catch (error) {
-          console.error("Failed to save runs to localStorage", error);
+          console.error("Échec de la sauvegarde des courses sur localStorage", error);
           toast({
             variant: "destructive",
-            title: "Save Error",
-            description: "Could not save your run to this device."
+            title: "Erreur de sauvegarde",
+            description: "Impossible d'enregistrer votre course sur cet appareil."
           })
         }
       }
-      // Reset for next run
+      // Réinitialisation pour la prochaine course
       setElapsedTime(0);
       setDistance(0);
     } else {
-      // Starting the run
+      // Démarrage de la course
       setIsRunning(true);
     }
   }, [isRunning, elapsedTime, distance, averageSpeed, pastRuns, toast]);
 
   const handleShare = () => {
     toast({
-      title: "Shared!",
-      description: "Your achievement has been shared with your friends.",
+      title: "Partagé !",
+      description: "Votre exploit a été partagé avec vos amis.",
     });
   }
 
@@ -149,7 +149,7 @@ export default function RunningTracker() {
       <Card className="overflow-hidden shadow-lg transition-all duration-300">
         <CardHeader className="text-center bg-card">
           <CardTitle className="text-3xl font-bold text-primary">CourseRapide</CardTitle>
-          <CardDescription>Your personal running companion</CardDescription>
+          <CardDescription>Votre compagnon de course personnel</CardDescription>
         </CardHeader>
         <CardContent className="pt-6 flex flex-col items-center gap-6">
           <div className={`flex items-center justify-center text-7xl font-bold tabular-nums transition-colors duration-300 ${isRunning ? 'text-accent animate-pulse' : 'text-foreground'}`}>
@@ -165,7 +165,7 @@ export default function RunningTracker() {
             </div>
             <div className="flex flex-col items-center gap-1">
               <div className="flex items-center text-muted-foreground">
-                <Gauge className="w-4 h-4 mr-2" /> Speed
+                <Gauge className="w-4 h-4 mr-2" /> Vitesse
               </div>
               <div className="text-3xl font-semibold">{averageSpeed.toFixed(2)}m/s</div>
             </div>
@@ -179,7 +179,7 @@ export default function RunningTracker() {
             }`}
           >
             {isRunning ? <Square className="mr-2" /> : <Play className="mr-2" />}
-            {isRunning ? "Stop" : "Start"}
+            {isRunning ? "Arrêter" : "Démarrer"}
           </Button>
         </CardFooter>
       </Card>
@@ -187,14 +187,14 @@ export default function RunningTracker() {
       {pastRuns.length > 0 && (
         <Card className="shadow-lg">
           <CardHeader>
-            <CardTitle>Run History</CardTitle>
+            <CardTitle>Historique des courses</CardTitle>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
-                  <TableHead>Duration</TableHead>
+                  <TableHead>Durée</TableHead>
                   <TableHead className="text-right">Distance</TableHead>
                 </TableRow>
               </TableHeader>
@@ -217,7 +217,7 @@ export default function RunningTracker() {
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               {encouragement?.suggestion ? <Award className="text-primary"/> : <Rocket className="text-accent" />}
-              Great Run!
+              Belle course !
             </AlertDialogTitle>
             <AlertDialogDescription>
               {encouragement?.encouragement}
@@ -229,11 +229,11 @@ export default function RunningTracker() {
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Close</AlertDialogCancel>
+            <AlertDialogCancel>Fermer</AlertDialogCancel>
             {encouragement?.suggestion && (
                 <AlertDialogAction onClick={handleShare} className="bg-primary hover:bg-primary/90">
                     <Share2 className="mr-2 h-4 w-4"/>
-                    Share
+                    Partager
                 </AlertDialogAction>
             )}
           </AlertDialogFooter>
