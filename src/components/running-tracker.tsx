@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Play, Square, Timer, Route, Gauge, Award, Share2, Rocket, Pause, Move } from "lucide-react";
+import { Play, Square, Timer, Route, Gauge, Award, Share2, Rocket, Pause as PauseIcon, Move } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -37,6 +37,7 @@ import { useToast } from "@/hooks/use-toast";
 export default function RunningTracker() {
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [isAutoPaused, setIsAutoPaused] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [distance, setDistance] = useState(0);
   const [averageSpeed, setAverageSpeed] = useState(0);
@@ -74,20 +75,20 @@ export default function RunningTracker() {
     if (inactivityTimerRef.current) {
         clearTimeout(inactivityTimerRef.current);
     }
-    if (isRunning) {
-        setIsPaused(false);
+    if (isRunning && !isPaused) {
+        setIsAutoPaused(false);
         inactivityTimerRef.current = setTimeout(() => {
-            setIsPaused(true);
+            setIsAutoPaused(true);
         }, 5000); // 5 secondes d'inactivité
     }
-  }, [isRunning]);
+  }, [isRunning, isPaused]);
 
   useEffect(() => {
     if (isRunning) {
       resetInactivityTimer();
       intervalRef.current = setInterval(() => {
         setElapsedTime((prevTime) => prevTime + 1);
-        if(!isPaused) {
+        if(!isPaused && !isAutoPaused) {
             // Simuler le gain de distance (vitesse moyenne entre ~2-6 m/s)
             setDistance((prevDist) => prevDist + (Math.random() * 4 + 2));
             resetInactivityTimer();
@@ -109,7 +110,7 @@ export default function RunningTracker() {
         clearTimeout(inactivityTimerRef.current);
       }
     };
-  }, [isRunning, isPaused, resetInactivityTimer]);
+  }, [isRunning, isPaused, isAutoPaused, resetInactivityTimer]);
 
   useEffect(() => {
     if (elapsedTime > 0) {
@@ -119,48 +120,58 @@ export default function RunningTracker() {
     }
   }, [distance, elapsedTime]);
 
-  const handleStartStop = useCallback(async () => {
-    if (isRunning) {
-      // Arrêt de la course
-      setIsRunning(false);
-      setIsPaused(false);
-      if (elapsedTime > 0 && distance > 0) {
-        setIsLoadingAi(true);
-        const currentRun: RunSession = {
-          date: new Date().toISOString(),
-          duration: elapsedTime,
-          distance: distance,
-          averageSpeed: averageSpeed,
-        };
-        
-        const aiInput = { ...currentRun, pastPerformances: pastRuns };
-        const result = await getEncouragementAction(aiInput);
-        
-        setIsLoadingAi(false);
-        setEncouragement(result);
-        setIsDialogOpen(true);
-
-        const updatedRuns = [currentRun, ...pastRuns];
-        setPastRuns(updatedRuns);
-        try {
-          localStorage.setItem("pastRuns", JSON.stringify(updatedRuns));
-        } catch (error) {
-          console.error("Échec de la sauvegarde des courses sur localStorage", error);
-          toast({
-            variant: "destructive",
-            title: "Erreur de sauvegarde",
-            description: "Impossible d'enregistrer votre course sur cet appareil."
-          })
-        }
-      }
-      // Réinitialisation pour la prochaine course
-      setElapsedTime(0);
-      setDistance(0);
-    } else {
-      // Démarrage de la course
+  const handleStart = () => {
       setIsRunning(true);
+      setIsPaused(false);
+      setIsAutoPaused(false);
+  }
+
+  const handlePauseResume = () => {
+      setIsPaused(!isPaused);
+      if(!isPaused) { // If we are pausing
+        if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+      } else { // If we are resuming
+        resetInactivityTimer();
+      }
+  }
+
+  const handleStop = useCallback(async () => {
+    setIsRunning(false);
+    setIsPaused(false);
+    setIsAutoPaused(false);
+    if (elapsedTime > 0 && distance > 0) {
+      setIsLoadingAi(true);
+      const currentRun: RunSession = {
+        date: new Date().toISOString(),
+        duration: elapsedTime,
+        distance: distance,
+        averageSpeed: averageSpeed,
+      };
+      
+      const aiInput = { ...currentRun, pastPerformances: pastRuns };
+      const result = await getEncouragementAction(aiInput);
+      
+      setIsLoadingAi(false);
+      setEncouragement(result);
+      setIsDialogOpen(true);
+
+      const updatedRuns = [currentRun, ...pastRuns];
+      setPastRuns(updatedRuns);
+      try {
+        localStorage.setItem("pastRuns", JSON.stringify(updatedRuns));
+      } catch (error) {
+        console.error("Échec de la sauvegarde des courses sur localStorage", error);
+        toast({
+          variant: "destructive",
+          title: "Erreur de sauvegarde",
+          description: "Impossible d'enregistrer votre course sur cet appareil."
+        })
+      }
     }
-  }, [isRunning, elapsedTime, distance, averageSpeed, pastRuns, toast]);
+    // Réinitialisation pour la prochaine course
+    setElapsedTime(0);
+    setDistance(0);
+  }, [elapsedTime, distance, averageSpeed, pastRuns, toast]);
 
   const handleShare = () => {
     toast({
@@ -168,6 +179,9 @@ export default function RunningTracker() {
       description: "Votre exploit a été partagé avec vos amis.",
     });
   }
+  
+  const inMotion = isRunning && !isPaused && !isAutoPaused;
+  const pausedStateText = isPaused ? 'En pause' : (isAutoPaused ? 'Inactif' : 'En mouvement');
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col gap-8">
@@ -176,14 +190,14 @@ export default function RunningTracker() {
           <CardTitle className="text-3xl font-bold text-primary">CourseRapide</CardTitle>
           <CardDescription>Votre compagnon de course personnel</CardDescription>
           {isRunning && (
-            <div className={`absolute top-4 right-4 flex items-center gap-2 text-xs px-2 py-1 rounded-full ${isPaused ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'}`}>
-              {isPaused ? <Pause className="w-3 h-3"/> : <Move className="w-3 h-3"/>}
-              {isPaused ? 'En pause' : 'En mouvement'}
+            <div className={`absolute top-4 right-4 flex items-center gap-2 text-xs px-2 py-1 rounded-full ${inMotion ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>
+              {inMotion ? <Move className="w-3 h-3"/> : <PauseIcon className="w-3 h-3"/>}
+              {pausedStateText}
             </div>
           )}
         </CardHeader>
         <CardContent className="pt-6 flex flex-col items-center gap-6">
-          <div className={`flex items-center justify-center text-7xl font-bold tabular-nums transition-colors duration-300 ${isRunning && !isPaused ? 'text-accent animate-pulse' : 'text-foreground'}`}>
+          <div className={`flex items-center justify-center text-7xl font-bold tabular-nums transition-colors duration-300 ${inMotion ? 'text-accent animate-pulse' : 'text-foreground'}`}>
             <Timer className="w-12 h-12 mr-4" />
             {formatTime(elapsedTime)}
           </div>
@@ -202,16 +216,34 @@ export default function RunningTracker() {
             </div>
           </div>
         </CardContent>
-        <CardFooter className="p-6">
-          <Button
-            onClick={handleStartStop}
-            className={`w-full h-16 rounded-full text-2xl font-bold shadow-lg transition-all duration-300 transform hover:scale-105 ${
-              isRunning ? 'bg-accent hover:bg-accent/90' : 'bg-primary hover:bg-primary/90'
-            }`}
-          >
-            {isRunning ? <Square className="mr-2" /> : <Play className="mr-2" />}
-            {isRunning ? "Arrêter" : "Démarrer"}
-          </Button>
+        <CardFooter className="p-6 flex gap-4">
+          {!isRunning ? (
+            <Button
+              onClick={handleStart}
+              className="w-full h-16 rounded-full text-2xl font-bold shadow-lg transition-all duration-300 transform hover:scale-105 bg-primary hover:bg-primary/90"
+            >
+              <Play className="mr-2" />
+              Démarrer
+            </Button>
+          ) : (
+            <>
+              <Button
+                onClick={handlePauseResume}
+                variant="outline"
+                className="w-full h-16 rounded-full text-xl font-bold shadow-lg transition-all duration-300"
+              >
+                <PauseIcon className="mr-2" />
+                {isPaused ? 'Reprendre' : 'Pause'}
+              </Button>
+              <Button
+                onClick={handleStop}
+                className="w-full h-16 rounded-full text-xl font-bold shadow-lg transition-all duration-300 bg-accent hover:bg-accent/90"
+              >
+                <Square className="mr-2" />
+                Arrêter
+              </Button>
+            </>
+          )}
         </CardFooter>
       </Card>
       
