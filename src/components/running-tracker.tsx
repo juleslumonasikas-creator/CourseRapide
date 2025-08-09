@@ -87,6 +87,15 @@ export default function RunningTracker() {
     }
   }, []);
 
+  useEffect(() => {
+    toast({
+      title: "Prêt à courir ?",
+      description: "Cliquez sur Démarrer pour commencer votre course.",
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+
   const resetInactivityTimer = useCallback(() => {
     if (inactivityTimerRef.current) {
         clearTimeout(inactivityTimerRef.current);
@@ -406,5 +415,3 @@ export default function RunningTracker() {
     </div>
   );
 }
-
-    
