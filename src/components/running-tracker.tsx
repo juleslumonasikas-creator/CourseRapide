@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Play, Square, Timer, Route, Gauge, Award, Share2, Rocket, Pause as PauseIcon, Move, ShieldAlert, BrainCircuit } from "lucide-react";
+import { Play, Square, Timer, Route, Gauge, Award, Share2, Rocket, Pause as PauseIcon, Move, ShieldAlert, BrainCircuit, Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -52,6 +52,7 @@ export default function RunningTracker() {
   const [elapsedTime, setElapsedTime] = useState(0);
   const [distance, setDistance] = useState(0);
   const [averageSpeed, setAverageSpeed] = useState(0);
+  const [direction, setDirection] = useState("N");
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [pastRuns, setPastRuns] = useState<RunSession[]>([]);
@@ -102,12 +103,23 @@ export default function RunningTracker() {
     if (isRunning) {
       resetInactivityTimer();
       intervalRef.current = setInterval(() => {
-        setElapsedTime((prevTime) => prevTime + 1);
-        if(!isPaused && !isAutoPaused) {
-            // Simuler le gain de distance (vitesse moyenne entre ~2.5-4.5 m/s)
-            setDistance((prevDist) => prevDist + (Math.random() * 2 + 2.5));
+        setElapsedTime((prevTime) => {
+          const newTime = prevTime + 1;
+          if (!isPaused && !isAutoPaused) {
+            // Simuler la vitesse de course stable (entre 3.5 et 4.5 m/s)
+            const speed = 3.5 + Math.random();
+            setDistance((prevDist) => prevDist + speed);
             resetInactivityTimer();
-        }
+            
+            // Simuler le changement de direction toutes les 5 secondes
+            if (newTime > 0 && newTime % 5 === 0) {
+              const directions = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+              const newDirection = directions[Math.floor(Math.random() * directions.length)];
+              setDirection(newDirection);
+            }
+          }
+          return newTime;
+        });
       }, 1000);
     } else {
       if (intervalRef.current) {
@@ -128,9 +140,12 @@ export default function RunningTracker() {
   }, [isRunning, isPaused, isAutoPaused, resetInactivityTimer]);
 
   useEffect(() => {
-    if (elapsedTime > 0) {
+    if (elapsedTime > 0 && inMotion) {
       setAverageSpeed(distance / elapsedTime);
-    } else {
+    } else if (!inMotion && averageSpeed !== 0 && elapsedTime > 0) {
+      // Ne rien faire pour garder la dernière vitesse moyenne
+    }
+    else {
       setAverageSpeed(0);
     }
   }, [distance, elapsedTime]);
@@ -233,7 +248,7 @@ export default function RunningTracker() {
             <Timer className="w-12 h-12 mr-4" />
             {formatTime(elapsedTime)}
           </div>
-          <div className="grid grid-cols-2 gap-6 w-full text-center">
+          <div className="grid grid-cols-3 gap-4 w-full text-center">
             <div className="flex flex-col items-center gap-1">
               <div className="flex items-center text-muted-foreground">
                 <Route className="w-4 h-4 mr-2" /> Distance
@@ -245,6 +260,12 @@ export default function RunningTracker() {
                 <Gauge className="w-4 h-4 mr-2" /> Vitesse
               </div>
               <div className="text-3xl font-semibold">{averageSpeed.toFixed(2)}m/s</div>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <div className="flex items-center text-muted-foreground">
+                <Compass className="w-4 h-4 mr-2" /> Direction
+              </div>
+              <div className="text-3xl font-semibold">{isRunning ? direction : '-'}</div>
             </div>
           </div>
         </CardContent>
@@ -385,3 +406,5 @@ export default function RunningTracker() {
     </div>
   );
 }
+
+    
